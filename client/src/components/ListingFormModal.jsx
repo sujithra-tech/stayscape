@@ -68,9 +68,11 @@ export default function ListingFormModal({ isOpen, onClose, initialData, onSubmi
   const [retainedImages, setRetainedImages] = useState([]);
   const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
+    setFormError('');
     if (initialData) {
       setForm({
         title: initialData.title || '',
@@ -133,8 +135,42 @@ export default function ListingFormModal({ isOpen, onClose, initialData, onSubmi
     }));
   };
 
+  const handleFileChange = (e) => {
+    setFormError('');
+    const selected = Array.from(e.target.files || []);
+    const allowed = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/avif']);
+
+    if (selected.length > 8) {
+      setFormError('You can upload at most 8 images at once.');
+      return;
+    }
+    for (const file of selected) {
+      if (!allowed.has(file.type)) {
+        setFormError(`Unsupported file type (${file.name}). Use JPEG, PNG, WEBP, or AVIF.`);
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setFormError(`File "${file.name}" exceeds the 5MB limit.`);
+        return;
+      }
+    }
+    setFiles(selected);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setFormError('');
+
+    const urls = form.imageUrlInput
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (retainedImages.length === 0 && files.length === 0 && urls.length === 0) {
+      setFormError('Please upload at least one photo or provide an image URL.');
+      return;
+    }
+
     setSaving(true);
     try {
       const fd = new FormData();
@@ -173,10 +209,6 @@ export default function ListingFormModal({ isOpen, onClose, initialData, onSubmi
         fd.append('retainedImages', JSON.stringify(retainedImages));
       }
 
-      const urls = form.imageUrlInput
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean);
       if (urls.length > 0) {
         fd.append('imageUrls', JSON.stringify(urls));
       }
@@ -187,6 +219,8 @@ export default function ListingFormModal({ isOpen, onClose, initialData, onSubmi
 
       await onSubmit(fd);
       onClose();
+    } catch (err) {
+      setFormError(err?.friendlyMessage || 'Failed to save listing. Please check your inputs.');
     } finally {
       setSaving(false);
     }
@@ -209,6 +243,11 @@ export default function ListingFormModal({ isOpen, onClose, initialData, onSubmi
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
+          {formError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
+              {formError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-neutral-700 mb-1">
@@ -507,7 +546,7 @@ export default function ListingFormModal({ isOpen, onClose, initialData, onSubmi
                 accept="image/*"
                 multiple
                 className="hidden"
-                onChange={(e) => setFiles(Array.from(e.target.files || []))}
+                onChange={handleFileChange}
               />
             </label>
 

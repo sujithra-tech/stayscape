@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import DatePicker from 'react-datepicker';
 import { FaStar } from 'react-icons/fa';
 import { FiCalendar, FiCheckCircle, FiAlertTriangle, FiUsers, FiZap } from 'react-icons/fi';
@@ -12,6 +12,8 @@ export default function BookingWidget({ property }) {
   const { isAuthenticated, user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const submitLockRef = useRef(false);
 
   const [dateRange, setDateRange] = useState([null, null]);
   const [startDate, endDate] = dateRange;
@@ -77,11 +79,23 @@ export default function BookingWidget({ property }) {
         return;
       }
 
+      const checkInIso = toIsoDateParam(startDate);
+      const checkOutIso = toIsoDateParam(endDate);
+      if (checkInIso === checkOutIso) {
+        setAvailability({
+          checking: false,
+          available: false,
+          conflictMessage: 'Check-out date must be at least 1 night after check-in.',
+          pricing: null,
+        });
+        return;
+      }
+
       setAvailability((prev) => ({ ...prev, checking: true }));
       try {
         const { data } = await bookingApi.checkAvailability(property._id, {
-          checkIn: toIsoDateParam(startDate),
-          checkOut: toIsoDateParam(endDate),
+          checkIn: checkInIso,
+          checkOut: checkOutIso,
         });
         if (active) {
           setAvailability({
@@ -110,9 +124,11 @@ export default function BookingWidget({ property }) {
 
   const handleReserve = async (e) => {
     e.preventDefault();
+    if (submitLockRef.current || submitting) return;
+
     if (!isAuthenticated) {
       showToast('Please log in to complete your reservation.', 'info');
-      navigate('/login');
+      navigate('/login', { state: { from: location } });
       return;
     }
     if (!startDate || !endDate) {
@@ -124,6 +140,7 @@ export default function BookingWidget({ property }) {
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const { data } = await bookingApi.create({
@@ -131,7 +148,7 @@ export default function BookingWidget({ property }) {
         checkIn: toIsoDateParam(startDate),
         checkOut: toIsoDateParam(endDate),
         guestsCount,
-        specialRequests,
+        specialRequests: specialRequests.trim(),
       });
 
       showToast(
@@ -142,10 +159,15 @@ export default function BookingWidget({ property }) {
       navigate('/trips');
     } catch (err) {
       showToast(err.friendlyMessage || 'Booking failed.', 'error');
-      // Refresh booked ranges in case of concurrent conflict
-      const { data } = await bookingApi.checkAvailability(property._id);
-      setBookedRanges(data.bookedRanges || []);
+      // Refresh booked ranges safely in case of concurrent conflict
+      try {
+        const { data } = await bookingApi.checkAvailability(property._id);
+        setBookedRanges(data.bookedRanges || []);
+      } catch {
+        // Ignore secondary refresh failure
+      }
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };

@@ -22,6 +22,8 @@ export default function ExplorePage() {
   const [properties, setProperties] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [showMap, setShowMap] = useState(true);
   const [filterOpen, setFilterOpen] = useState(false);
 
@@ -60,6 +62,7 @@ export default function ExplorePage() {
     let active = true;
     async function fetchListings() {
       setLoading(true);
+      setError('');
       try {
         const params = { page, limit: 12, sort: currentFilters.sort };
         if (selectedCategory !== 'All') params.category = selectedCategory;
@@ -82,8 +85,11 @@ export default function ExplorePage() {
           setProperties(data.properties || []);
           setPagination(data.pagination || { total: 0, page: 1, totalPages: 1 });
         }
-      } catch {
-        if (active) setProperties([]);
+      } catch (err) {
+        if (active) {
+          setProperties([]);
+          setError(err.friendlyMessage || 'Failed to load stays. Please try again.');
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -92,7 +98,7 @@ export default function ExplorePage() {
     return () => {
       active = false;
     };
-  }, [selectedCategory, searchQuery, checkIn, checkOut, page, currentFilters]);
+  }, [selectedCategory, searchQuery, checkIn, checkOut, page, currentFilters, reloadKey]);
 
   const updateParams = (updates) => {
     const next = new URLSearchParams(searchParams);
@@ -230,6 +236,17 @@ export default function ExplorePage() {
                     <div className="h-3 bg-neutral-200 rounded w-1/2" />
                   </div>
                 ))}
+              </div>
+            ) : error ? (
+              <div className="text-center py-16 border border-rose-200 bg-rose-50/60 rounded-2xl px-4">
+                <p className="text-base font-semibold text-rose-800 mb-2">{error}</p>
+                <button
+                  type="button"
+                  onClick={() => setReloadKey((k) => k + 1)}
+                  className="px-5 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold"
+                >
+                  Retry search
+                </button>
               </div>
             ) : properties.length === 0 ? (
               <div className="text-center py-16 border border-dashed border-neutral-300 rounded-2xl">

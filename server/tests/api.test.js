@@ -4,8 +4,7 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const request = require('supertest');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
-
+const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const app = require('../app');
 const Property = require('../models/Property');
 const { seedDatabase } = require('../utils/seedData');
@@ -26,7 +25,14 @@ const futureIsoDate = (daysAhead) => {
 beforeAll(async () => {
   process.env.NODE_ENV = 'test';
   process.env.JWT_SECRET = 'test_secret_key_for_vitest';
-  mongod = await MongoMemoryServer.create();
+  mongod = await MongoMemoryReplSet.create({
+  replSet: {
+    count: 1,
+    storageEngine: 'wiredTiger',
+  },
+});
+
+await mongoose.connect(mongod.getUri());
   await mongoose.connect(mongod.getUri());
   await seedDatabase({ reset: true });
 
@@ -59,6 +65,26 @@ describe('StayScape Backend API Suite', () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+  });
+
+  it('rejects weak passwords, invalid login credentials, and tampered JWTs', async () => {
+    const weakReg = await request(app).post('/api/auth/register').send({
+      name: 'Weak Pass User',
+      email: 'weak@example.com',
+      password: 'weak',
+    });
+    expect(weakReg.status).toBe(400);
+
+    const badLogin = await request(app).post('/api/auth/login').send({
+      email: 'guest@stayscape.dev',
+      password: 'WrongPassword99!',
+    });
+    expect(badLogin.status).toBe(401);
+
+    const badToken = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', 'Bearer invalid.jwt.token');
+    expect(badToken.status).toBe(401);
   });
 
   it('registers a new user, rejects duplicates, and protects /me', async () => {
@@ -130,6 +156,43 @@ describe('StayScape Backend API Suite', () => {
       .set('Authorization', `Bearer ${guestToken}`)
       .send({ title: 'Hacked Title' });
     expect(forbiddenUpdate.status).toBe(403);
+
+    // Owner can update property and validation rejects negative price
+    const badPrice = await request(app)
+      .put(`/api/properties/${newPropertyId}`)
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ pricePerNight: -25 });
+    expect(badPrice.status).toBe(400);
+
+    const ownerUpdate = await request(app)
+      .put(`/api/properties/${newPropertyId}`)
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ title: 'Updated Architectural Cliff House', pricePerNight: 300 });
+    expect(ownerUpdate.status).toBe(200);
+    expect(ownerUpdate.body.property.title).toBe('Updated Architectural Cliff House');
+  });
+
+  it('rejects spoofed image uploads and accepts valid PNG image buffers', async () => {
+    const fakePng = Buffer.from('not-actually-a-png-file');
+    const rejected = await request(app)
+      .post('/api/properties')
+      .set('Authorization', `Bearer ${hostToken}`)
+      .field('title', 'Spoofed Image Test Villa')
+      .field('description', 'Testing magic-byte image validation on the backend upload middleware.')
+      .field('category', 'Beachfront')
+      .field('pricePerNight', '220')
+      .field('maxGuests', '4')
+      .field(
+        'location',
+        JSON.stringify({
+          address: '1 Ocean Way',
+          city: 'Malibu',
+          country: 'United States',
+          coordinates: { lat: 34.03, lng: -118.68 },
+        })
+      )
+      .attach('images', fakePng, { filename: 'fake.png', contentType: 'image/png' });
+    expect(rejected.status).toBe(400);
   });
 
   it('toggles wishlist items for authenticated user', async () => {
@@ -160,6 +223,9 @@ describe('StayScape Backend API Suite', () => {
         .set('Authorization', `Bearer ${secondGuestToken}`)
         .send({ propertyId: newPropertyId, checkIn, checkOut, guestsCount: 2 }),
     ]);
+
+
+console.log('BOOKING RESPONSE 2:', r2.status, r2.body);
 
     const statuses = [r1.status, r2.status].sort();
     expect(statuses).toEqual([201, 409]);

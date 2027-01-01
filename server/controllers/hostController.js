@@ -2,6 +2,7 @@ const Property = require('../models/Property');
 const Booking = require('../models/Booking');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
+const { releaseBookingNights } = require('../services/bookingService');
 
 exports.getHostDashboard = asyncHandler(async (req, res) => {
   const hostId = req.user._id;
@@ -138,6 +139,9 @@ exports.updateHostBookingStatus = asyncHandler(async (req, res, next) => {
   }
 
   await booking.save();
+  if (status === 'cancelled') {
+    await releaseBookingNights(booking._id);
+  }
 
   const populated = await Booking.findById(booking._id)
     .populate('property', 'title location images pricePerNight')

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { FaStar, FaHeart } from 'react-icons/fa';
 import {
   FiHeart,
@@ -25,19 +25,27 @@ import {
 export default function PropertyDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated, wishlistIds, toggleWishlist } = useAuth();
   const { showToast } = useToast();
 
   const [property, setProperty] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [lightboxImg, setLightboxImg] = useState(null);
+  const [hostAvatarFailed, setHostAvatarFailed] = useState(false);
 
   const loadProperty = useCallback(async () => {
+    setError('');
     try {
       const { data } = await propertyApi.getById(id);
       setProperty(data.property);
-    } catch {
+      setHostAvatarFailed(false);
+    } catch (err) {
       setProperty(null);
+      if (err.statusCode !== 404) {
+        setError(err.friendlyMessage || 'Could not load property details.');
+      }
     } finally {
       setLoading(false);
     }
@@ -51,7 +59,7 @@ export default function PropertyDetailsPage() {
   const handleToggleWishlist = async () => {
     if (!isAuthenticated) {
       showToast('Log in to save properties to your wishlist.', 'info');
-      navigate('/login');
+      navigate('/login', { state: { from: location } });
       return;
     }
     try {
@@ -74,14 +82,31 @@ export default function PropertyDetailsPage() {
   if (!property) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-neutral-900">Property not found</h1>
-        <button
-          type="button"
-          onClick={() => navigate('/explore')}
-          className="px-6 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold"
-        >
-          Back to explore
-        </button>
+        <h1 className="text-2xl font-bold text-neutral-900">
+          {error ? 'Unable to load property' : 'Property not found'}
+        </h1>
+        {error && <p className="text-sm text-neutral-600">{error}</p>}
+        <div className="flex items-center justify-center gap-3">
+          {error && (
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                loadProperty();
+              }}
+              className="px-6 py-2.5 rounded-xl bg-brand-500 text-white text-sm font-semibold"
+            >
+              Try again
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate('/explore')}
+            className="px-6 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold"
+          >
+            Back to explore
+          </button>
+        </div>
       </div>
     );
   }
@@ -193,10 +218,11 @@ export default function PropertyDetailsPage() {
                 <span>{property.bathrooms} baths</span>
               </p>
             </div>
-            {property.host?.avatar ? (
+            {property.host?.avatar && !hostAvatarFailed ? (
               <img
                 src={property.host.avatar}
                 alt={property.host.name}
+                onError={() => setHostAvatarFailed(true)}
                 className="w-14 h-14 rounded-full object-cover border border-neutral-200"
               />
             ) : (

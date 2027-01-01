@@ -47,6 +47,17 @@ function FitMapBounds({ properties }) {
   return null;
 }
 
+function MapSizeSync({ singlePin, propertiesCount }) {
+  const map = useMap();
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [map, singlePin?.lat, singlePin?.lng, propertiesCount]);
+  return null;
+}
+
 function CoordinatePicker({ onSelect }) {
   useMapEvents({
     click(e) {
@@ -91,6 +102,8 @@ export default function PropertyMap({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+
+        <MapSizeSync singlePin={singlePin} propertiesCount={validProperties.length} />
 
         {onSelectCoordinates && <CoordinatePicker onSelect={onSelectCoordinates} />}
 

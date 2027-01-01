@@ -5,13 +5,22 @@ const asyncHandler = require('../utils/asyncHandler');
 
 const getJwtSecret = () => {
   const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('JWT_SECRET must be defined in production');
+  if (process.env.NODE_ENV === 'production') {
+    if (!secret || secret.trim().length < 32) {
+      throw new Error(
+        'JWT_SECRET must be defined and at least 32 characters long in production.'
+      );
     }
+    return secret;
+  }
+  if (!secret) {
     return 'dev_only_stayscape_fallback_secret_change_in_env';
   }
   return secret;
+};
+
+const validateAuthConfig = () => {
+  getJwtSecret();
 };
 
 const signToken = (userId) =>
@@ -74,4 +83,4 @@ const authorize = (...roles) => (req, res, next) => {
   next();
 };
 
-module.exports = { signToken, protect, optionalAuth, authorize };
+module.exports = { validateAuthConfig, signToken, protect, optionalAuth, authorize };

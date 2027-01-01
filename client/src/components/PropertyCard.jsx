@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FiHeart, FiChevronLeft, FiChevronRight, FiZap } from 'react-icons/fi';
 import { FaStar, FaHeart } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
@@ -14,6 +14,7 @@ export default function PropertyCard({ property }) {
   const { isAuthenticated, wishlistIds, toggleWishlist } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [imgIndex, setImgIndex] = useState(0);
   const [savingWish, setSavingWish] = useState(false);
@@ -26,7 +27,7 @@ export default function PropertyCard({ property }) {
     e.stopPropagation();
     if (!isAuthenticated) {
       showToast('Please log in to save stays to your wishlist.', 'info');
-      navigate('/login');
+      navigate('/login', { state: { from: location } });
       return;
     }
     if (savingWish) return;

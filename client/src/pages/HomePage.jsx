@@ -13,6 +13,8 @@ export default function HomePage() {
   const [properties, setProperties] = useState([]);
   const [destinations, setDestinations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +42,7 @@ export default function HomePage() {
     let active = true;
     async function loadGrid() {
       setLoading(true);
+      setError('');
       try {
         const params = { limit: 8, sort: 'newest' };
         if (selectedCategory !== 'All') {
@@ -49,8 +52,11 @@ export default function HomePage() {
         if (active) {
           setProperties(data.properties || []);
         }
-      } catch {
-        if (active) setProperties([]);
+      } catch (err) {
+        if (active) {
+          setProperties([]);
+          setError(err.friendlyMessage || 'Could not load stays from the server.');
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -59,7 +65,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [selectedCategory]);
+  }, [selectedCategory, reloadKey]);
 
   return (
     <div>
@@ -163,6 +169,17 @@ export default function HomePage() {
                 <div className="h-3 bg-neutral-200 rounded w-1/2" />
               </div>
             ))}
+          </div>
+        ) : error ? (
+          <div className="text-center py-14 border border-rose-200 bg-rose-50/60 rounded-2xl px-4">
+            <p className="text-rose-800 font-semibold mb-2">{error}</p>
+            <button
+              type="button"
+              onClick={() => setReloadKey((k) => k + 1)}
+              className="px-5 py-2 rounded-xl bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 transition"
+            >
+              Try again
+            </button>
           </div>
         ) : properties.length === 0 ? (
           <div className="text-center py-14 border border-dashed border-neutral-300 rounded-2xl">

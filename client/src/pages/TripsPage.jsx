@@ -21,15 +21,18 @@ export default function TripsPage() {
   const { showToast } = useToast();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [cancellingId, setCancellingId] = useState(null);
 
   const loadBookings = async () => {
     setLoading(true);
+    setError('');
     try {
       const { data } = await bookingApi.getMyBookings();
       setBookings(data.bookings || []);
-    } catch {
+    } catch (err) {
       setBookings([]);
+      setError(err.friendlyMessage || 'Could not load your trips.');
     } finally {
       setLoading(false);
     }
@@ -40,6 +43,7 @@ export default function TripsPage() {
   }, []);
 
   const handleCancel = async (bookingId) => {
+    if (!window.confirm('Are you sure you want to cancel this reservation?')) return;
     setCancellingId(bookingId);
     try {
       await bookingApi.cancel(bookingId, 'Cancelled by guest');
@@ -67,6 +71,17 @@ export default function TripsPage() {
             <div key={idx} className="h-36 rounded-2xl bg-neutral-100 animate-pulse" />
           ))}
         </div>
+      ) : error ? (
+        <div className="text-center py-16 border border-rose-200 bg-rose-50/60 rounded-3xl space-y-4 px-4">
+          <p className="text-base font-semibold text-rose-800">{error}</p>
+          <button
+            type="button"
+            onClick={loadBookings}
+            className="px-6 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold"
+          >
+            Try again
+          </button>
+        </div>
       ) : bookings.length === 0 ? (
         <div className="text-center py-20 border border-dashed border-neutral-300 rounded-3xl space-y-4">
           <div className="inline-flex w-14 h-14 rounded-full bg-neutral-100 text-neutral-700 items-center justify-center">
@@ -91,7 +106,7 @@ export default function TripsPage() {
               className="flex flex-col sm:flex-row gap-5 p-4 sm:p-5 rounded-2xl border border-neutral-200 bg-white shadow-sm hover:shadow-card transition"
             >
               <Link
-                to={`/properties/${booking.property?._id}`}
+                to={booking.property?._id ? `/properties/${booking.property._id}` : '/explore'}
                 className="sm:w-52 aspect-[4/3] sm:aspect-auto sm:h-36 rounded-xl overflow-hidden bg-neutral-100 shrink-0"
               >
                 <img

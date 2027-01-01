@@ -54,10 +54,12 @@ exports.getProperties = asyncHandler(async (req, res) => {
   }
 
   if (city && city.trim()) {
-    filter['location.city'] = new RegExp(city.trim(), 'i');
+    const escapedCity = city.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter['location.city'] = new RegExp(escapedCity, 'i');
   }
   if (country && country.trim()) {
-    filter['location.country'] = new RegExp(country.trim(), 'i');
+    const escapedCountry = country.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter['location.country'] = new RegExp(escapedCountry, 'i');
   }
   if (category && category !== 'All') {
     filter.category = category;
@@ -210,29 +212,35 @@ exports.createProperty = asyncHandler(async (req, res, next) => {
     );
   }
 
-  // Upgrade guest to host automatically when creating their first property
-  if (req.user.role === 'guest') {
-    await User.findByIdAndUpdate(req.user._id, { role: 'host' });
-  }
+  let property;
+  try {
+    property = await Property.create({
+      host: req.user._id,
+      title: req.body.title,
+      description: req.body.description,
+      propertyType: req.body.propertyType || 'Apartment',
+      category: req.body.category,
+      location,
+      pricePerNight: Number(req.body.pricePerNight),
+      cleaningFee: Number(req.body.cleaningFee || 0),
+      maxGuests: Number(req.body.maxGuests),
+      bedrooms: Number(req.body.bedrooms ?? 1),
+      beds: Number(req.body.beds ?? 1),
+      bathrooms: Number(req.body.bathrooms ?? 1),
+      amenities: Array.isArray(amenities) ? amenities : [],
+      houseRules: Array.isArray(houseRules) ? houseRules : [],
+      instantBook: req.body.instantBook !== 'false' && req.body.instantBook !== false,
+      images,
+    });
 
-  const property = await Property.create({
-    host: req.user._id,
-    title: req.body.title,
-    description: req.body.description,
-    propertyType: req.body.propertyType || 'Apartment',
-    category: req.body.category,
-    location,
-    pricePerNight: Number(req.body.pricePerNight),
-    cleaningFee: Number(req.body.cleaningFee || 0),
-    maxGuests: Number(req.body.maxGuests),
-    bedrooms: Number(req.body.bedrooms ?? 1),
-    beds: Number(req.body.beds ?? 1),
-    bathrooms: Number(req.body.bathrooms ?? 1),
-    amenities: Array.isArray(amenities) ? amenities : [],
-    houseRules: Array.isArray(houseRules) ? houseRules : [],
-    instantBook: req.body.instantBook !== 'false' && req.body.instantBook !== false,
-    images,
-  });
+    // Upgrade guest to host automatically after listing is persisted
+    if (req.user.role === 'guest') {
+      await User.findByIdAndUpdate(req.user._id, { role: 'host' });
+    }
+  } catch (err) {
+    await Promise.all(uploadedImages.map((img) => deleteImageFromStorage(img.publicId)));
+    throw err;
+  }
 
   const populated = await Property.findById(property._id)
     .populate('host', 'name avatar')
@@ -270,34 +278,36 @@ exports.updateProperty = asyncHandler(async (req, res, next) => {
         .map((url) => ({ url: url.trim(), publicId: '' }))
     : [];
 
+  const previousImages = [...property.images];
   let nextImages = property.images;
   if (Array.isArray(retainedImages) || uploadedImages.length > 0 || urlImages.length > 0) {
     const baseImages = Array.isArray(retainedImages) ? retainedImages : property.images;
     nextImages = [...baseImages, ...uploadedImages, ...urlImages];
     if (nextImages.length === 0) {
+      await Promise.all(uploadedImages.map((img) => deleteImageFromStorage(img.publicId)));
       return next(new AppError('Property must retain at least one image.', 400));
     }
   }
 
-  const fields = [
-    'title',
-    'description',
-    'propertyType',
-    'category',
-    'pricePerNight',
-    'cleaningFee',
-    'maxGuests',
-    'bedrooms',
-    'beds',
-    'bathrooms',
-    'instantBook',
-    'isActive',
-  ];
-
-  for (const field of fields) {
+  const stringFields = ['title', 'description', 'propertyType', 'category'];
+  for (const field of stringFields) {
     if (req.body[field] !== undefined) {
       property[field] = req.body[field];
     }
+  }
+
+  const numericFields = ['pricePerNight', 'cleaningFee', 'maxGuests', 'bedrooms', 'beds', 'bathrooms'];
+  for (const field of numericFields) {
+    if (req.body[field] !== undefined) {
+      property[field] = Number(req.body[field]);
+    }
+  }
+
+  if (req.body.instantBook !== undefined) {
+    property.instantBook = req.body.instantBook !== 'false' && req.body.instantBook !== false;
+  }
+  if (req.body.isActive !== undefined) {
+    property.isActive = req.body.isActive !== 'false' && req.body.isActive !== false;
   }
 
   if (location) property.location = location;
@@ -305,7 +315,19 @@ exports.updateProperty = asyncHandler(async (req, res, next) => {
   if (Array.isArray(houseRules)) property.houseRules = houseRules;
   property.images = nextImages;
 
-  await property.save();
+  try {
+    await property.save();
+  } catch (err) {
+    await Promise.all(uploadedImages.map((img) => deleteImageFromStorage(img.publicId)));
+    throw err;
+  }
+
+  // Clean up any removed images after DB update succeeds
+  const keptIds = new Set(nextImages.map((img) => img.publicId).filter(Boolean));
+  const removedOld = previousImages.filter((img) => img.publicId && !keptIds.has(img.publicId));
+  if (removedOld.length > 0) {
+    await Promise.all(removedOld.map((img) => deleteImageFromStorage(img.publicId)));
+  }
 
   const updated = await Property.findById(property._id)
     .populate('host', 'name avatar')

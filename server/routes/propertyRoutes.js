@@ -5,6 +5,7 @@ const { upload } = require('../middleware/upload');
 const {
   validate,
   propertyCreateRules,
+  propertyUpdateRules,
   mongoIdParam,
 } = require('../validators');
 
@@ -44,6 +45,7 @@ router.put(
   mongoIdParam('id'),
   upload.array('images', 8),
   parseMultipartJsonFields,
+  propertyUpdateRules,
   validate,
   propertyController.updateProperty
 );

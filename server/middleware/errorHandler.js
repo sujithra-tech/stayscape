@@ -6,6 +6,8 @@ const notFound = (req, res, next) => {
 
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
+
+
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal server error';
   let errors = err.errors || null;
@@ -50,9 +52,10 @@ const errorHandler = (err, req, res, next) => {
     }
   }
 
+  const isProd = process.env.NODE_ENV === 'production';
   const response = {
     success: false,
-    message,
+    message: isProd && statusCode >= 500 && !err.isOperational ? 'Internal server error' : message,
   };
 
   if (errors) {

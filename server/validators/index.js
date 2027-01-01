@@ -27,8 +27,12 @@ const registerRules = [
     .withMessage('Please enter a valid email address')
     .normalizeEmail(),
   body('password')
-    .isLength({ min: 6, max: 128 })
-    .withMessage('Password must be at least 6 characters'),
+    .isLength({ min: 8, max: 128 })
+    .withMessage('Password must be at least 8 characters')
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/)
+    .withMessage(
+      'Password must contain at least one uppercase letter, one lowercase letter, and one number'
+    ),
   body('role')
     .optional()
     .isIn(['guest', 'host'])
@@ -104,6 +108,59 @@ const propertyCreateRules = [
     .withMessage('Longitude must be between -180 and 180'),
 ];
 
+const propertyUpdateRules = [
+  body('title')
+    .optional()
+    .trim()
+    .isLength({ min: 5, max: 120 })
+    .withMessage('Title must be between 5 and 120 characters'),
+  body('description')
+    .optional()
+    .trim()
+    .isLength({ min: 20, max: 3000 })
+    .withMessage('Description must be between 20 and 3000 characters'),
+  body('category')
+    .optional()
+    .isIn(Property.CATEGORIES)
+    .withMessage('Invalid property category'),
+  body('propertyType')
+    .optional()
+    .isIn(Property.PROPERTY_TYPES)
+    .withMessage('Invalid property type'),
+  body('pricePerNight')
+    .optional()
+    .isFloat({ min: 1, max: 100000 })
+    .withMessage('Price per night must be a positive number'),
+  body('cleaningFee')
+    .optional()
+    .isFloat({ min: 0, max: 10000 })
+    .withMessage('Cleaning fee must be 0 or greater'),
+  body('maxGuests')
+    .optional()
+    .isInt({ min: 1, max: 30 })
+    .withMessage('Max guests must be between 1 and 30'),
+  body('bedrooms')
+    .optional()
+    .isInt({ min: 0, max: 30 })
+    .withMessage('Bedrooms must be 0 or greater'),
+  body('beds')
+    .optional()
+    .isInt({ min: 1, max: 50 })
+    .withMessage('Beds must be at least 1'),
+  body('bathrooms')
+    .optional()
+    .isFloat({ min: 0.5, max: 30 })
+    .withMessage('Bathrooms must be at least 0.5'),
+  body('location.coordinates.lat')
+    .optional()
+    .isFloat({ min: -90, max: 90 })
+    .withMessage('Latitude must be between -90 and 90'),
+  body('location.coordinates.lng')
+    .optional()
+    .isFloat({ min: -180, max: 180 })
+    .withMessage('Longitude must be between -180 and 180'),
+];
+
 const bookingCreateRules = [
   body('propertyId').isMongoId().withMessage('Valid propertyId is required'),
   body('checkIn').isISO8601().withMessage('Valid check-in date is required'),
@@ -139,6 +196,7 @@ module.exports = {
   loginRules,
   updateProfileRules,
   propertyCreateRules,
+  propertyUpdateRules,
   bookingCreateRules,
   reviewCreateRules,
   mongoIdParam,

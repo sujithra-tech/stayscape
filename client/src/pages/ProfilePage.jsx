@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiHome, FiSave } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +17,19 @@ export default function ProfilePage() {
     avatar: user?.avatar || '',
   });
   const [saving, setSaving] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setForm({
+        name: user.name || '',
+        phone: user.phone || '',
+        bio: user.bio || '',
+        avatar: user.avatar || '',
+      });
+      setAvatarFailed(false);
+    }
+  }, [user]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -45,10 +58,11 @@ export default function ProfilePage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl border border-neutral-200 bg-white shadow-sm">
         <div className="flex items-center gap-4">
-          {user?.avatar ? (
+          {user?.avatar && !avatarFailed ? (
             <img
               src={user.avatar}
               alt={user.name}
+              onError={() => setAvatarFailed(true)}
               className="w-16 h-16 rounded-full object-cover border border-neutral-200"
             />
           ) : (

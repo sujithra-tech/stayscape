@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FaStar } from 'react-icons/fa';
 import { FiCheckCircle } from 'react-icons/fi';
 import { reviewApi } from '../services/api';
@@ -26,18 +26,21 @@ export default function ReviewSection({ propertyId, onReviewSubmitted }) {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [reviewsError, setReviewsError] = useState('');
+  const submitLockRef = useRef(false);
 
-  const loadReviews = async () => {
+  const loadReviews = useCallback(async () => {
+    setReviewsError('');
     try {
       const { data } = await reviewApi.getByProperty(propertyId);
       setReviews(data.reviews || []);
       setStats(data.stats);
-    } catch {
-      // ignore
+    } catch (err) {
+      setReviewsError(err.friendlyMessage || 'Could not load reviews.');
     }
-  };
+  }, [propertyId]);
 
-  const loadEligibility = async () => {
+  const loadEligibility = useCallback(async () => {
     if (!isAuthenticated) {
       setEligibleBookings([]);
       return;
@@ -48,26 +51,33 @@ export default function ReviewSection({ propertyId, onReviewSubmitted }) {
       setEligibleBookings(list);
       if (list.length > 0) {
         setSelectedBookingId(list[0]._id);
+      } else {
+        setSelectedBookingId('');
       }
     } catch {
       setEligibleBookings([]);
     }
-  };
+  }, [propertyId, isAuthenticated]);
 
   useEffect(() => {
     loadReviews();
     loadEligibility();
-  }, [propertyId, isAuthenticated]);
+  }, [loadReviews, loadEligibility]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedBookingId) return;
+    if (!selectedBookingId || submitLockRef.current || submitting) return;
+    if (comment.trim().length < 10) {
+      showToast('Please write at least 10 characters for your review.', 'error');
+      return;
+    }
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       await reviewApi.create({
         bookingId: selectedBookingId,
         rating,
-        comment,
+        comment: comment.trim(),
       });
       showToast('Thank you! Your verified review has been published.');
       setComment('');
@@ -77,6 +87,7 @@ export default function ReviewSection({ propertyId, onReviewSubmitted }) {
     } catch (err) {
       showToast(err.friendlyMessage || 'Could not submit review', 'error');
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -201,7 +212,18 @@ export default function ReviewSection({ propertyId, onReviewSubmitted }) {
       )}
 
       {/* Review List */}
-      {reviews.length === 0 ? (
+      {reviewsError ? (
+        <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-sm text-rose-800 flex items-center justify-between gap-4">
+          <span>{reviewsError}</span>
+          <button
+            type="button"
+            onClick={loadReviews}
+            className="px-3.5 py-1.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      ) : reviews.length === 0 ? (
         <p className="text-sm text-neutral-500">
           Be the first guest to review this stay after completing a booking.
         </p>

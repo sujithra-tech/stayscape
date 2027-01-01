@@ -18,14 +18,37 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const message =
-      error.response?.data?.message ||
-      error.message ||
-      'Something went wrong. Please try again.';
+    const status = error.response?.status;
+    const serverMessage = error.response?.data?.message;
+    const requestUrl = error.config?.url || '';
+
+    // Notify AuthContext when a stored session token is rejected/expired
+    if (
+      status === 401 &&
+      !requestUrl.includes('/auth/login') &&
+      !requestUrl.includes('/auth/register') &&
+      localStorage.getItem('stayscape_token')
+    ) {
+      window.dispatchEvent(new CustomEvent('stayscape:unauthorized'));
+    }
+
+    let message = serverMessage;
+    if (!message) {
+      if (error.code === 'ECONNABORTED') {
+        message = 'Request timed out. Please check your connection and try again.';
+      } else if (!error.response || status === 502 || status === 503 || status === 504) {
+        message = 'Unable to reach the StayScape server. Please verify the backend is running.';
+      } else if (status === 500) {
+        message = 'Server error occurred. Please ensure the backend service is running.';
+      } else {
+        message = error.message || 'Something went wrong. Please try again.';
+      }
+    }
+
     return Promise.reject({
       ...error,
       friendlyMessage: message,
-      statusCode: error.response?.status,
+      statusCode: status,
     });
   }
 );
@@ -44,14 +67,8 @@ export const propertyApi = {
   getAll: (params) => api.get('/properties', { params }),
   getMeta: () => api.get('/properties/meta'),
   getById: (id) => api.get(`/properties/${id}`),
-  create: (formData) =>
-    api.post('/properties', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
-  update: (id, formData) =>
-    api.put(`/properties/${id}`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+  create: (formData) => api.post('/properties', formData),
+  update: (id, formData) => api.put(`/properties/${id}`, formData),
   remove: (id) => api.delete(`/properties/${id}`),
 };
 

@@ -11,6 +11,8 @@ server/node_modules/
 .env.production.local
 server/.env
 client/.env
+.env.*
+!.env.example
 
 # Builds & caches
 client/dist/

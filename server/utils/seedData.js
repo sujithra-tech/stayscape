@@ -1,7 +1,9 @@
 const User = require('../models/User');
 const Property = require('../models/Property');
 const Booking = require('../models/Booking');
+const BookedNight = require('../models/BookedNight');
 const Review = require('../models/Review');
+const { reserveNightsForBooking } = require('../services/bookingService');
 
 const SAMPLE_PROPERTIES = [
   {
@@ -325,6 +327,7 @@ async function seedDatabase({ reset = false } = {}) {
   if (reset) {
     await Promise.all([
       Review.deleteMany({}),
+      BookedNight.deleteMany({}),
       Booking.deleteMany({}),
       Property.deleteMany({}),
       User.deleteMany({}),
@@ -443,7 +446,7 @@ async function seedDatabase({ reset = false } = {}) {
   });
 
   // Upcoming confirmed and pending bookings for Host Dashboard
-  await Booking.create({
+  const upcomingConfirmed = await Booking.create({
     property: createdProperties[2]._id,
     guest: guest1._id,
     host: createdProperties[2].host,
@@ -462,7 +465,7 @@ async function seedDatabase({ reset = false } = {}) {
     specialRequests: 'Arriving around 4 PM, would love restaurant recommendations!',
   });
 
-  await Booking.create({
+  const upcomingPending = await Booking.create({
     property: createdProperties[3]._id,
     guest: guest2._id,
     host: createdProperties[3].host,
@@ -480,6 +483,21 @@ async function seedDatabase({ reset = false } = {}) {
     status: 'pending',
     specialRequests: 'Early bag drop-off if possible.',
   });
+
+  await Promise.all([
+    reserveNightsForBooking(
+      upcomingConfirmed.property,
+      upcomingConfirmed._id,
+      upcomingConfirmed.checkIn,
+      upcomingConfirmed.checkOut
+    ),
+    reserveNightsForBooking(
+      upcomingPending.property,
+      upcomingPending._id,
+      upcomingPending.checkIn,
+      upcomingPending.checkOut
+    ),
+  ]);
 
   // Create initial reviews
   await Review.create({

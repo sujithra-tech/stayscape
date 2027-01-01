@@ -32,12 +32,12 @@ export const toIsoDateParam = (dateValue) => {
 
 export const getImageUrl = (url) => {
   if (!url) return FALLBACK_PROPERTY_IMAGE;
-  if (url.startsWith('http://') || url.startsWith('https://')) {
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
     return url;
   }
   const serverOrigin = import.meta.env.VITE_SERVER_ORIGIN || '';
-  if (url.startsWith('/uploads') && serverOrigin) {
-    return `${serverOrigin}${url}`;
+  if (url.startsWith('/uploads') && !import.meta.env.DEV && serverOrigin) {
+    return `${serverOrigin.replace(/\/$/, '')}${url}`;
   }
   return url;
 };

@@ -21,6 +21,37 @@ const ensureUploadsDir = () => {
   }
 };
 
+/**
+ * Validates actual image magic bytes so spoofed MIME headers are rejected.
+ */
+function hasValidImageSignature(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return true;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return true;
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return true;
+  }
+  // AVIF / ISO BMFF: ....ftypavif or ....ftypavis
+  if (buffer.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const brand = buffer.subarray(8, 12).toString('ascii');
+    if (brand === 'avif' || brand === 'avis' || brand === 'mif1') return true;
+  }
+  return false;
+}
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -46,10 +77,13 @@ const uploadBufferToCloudinary = (fileBuffer) =>
       {
         folder: 'stayscape/properties',
         resource_type: 'image',
-        transformation: [{ width: 1600, crop: 'limit' }, { quality: 'auto', fetch_format: 'auto' }],
+        transformation: [
+          { width: 1600, crop: 'limit' },
+          { quality: 'auto', fetch_format: 'auto' },
+        ],
       },
       (error, result) => {
-        if (error) return reject(error);
+        if (error) return reject(new AppError(`Image upload failed: ${error.message}`, 502));
         resolve({
           url: result.secure_url,
           publicId: result.public_id,
@@ -78,18 +112,6 @@ const saveBufferLocally = async (file) => {
   };
 };
 
-const uploadImagesToStorage = async (files = []) => {
-  if (!files || files.length === 0) return [];
-  const useCloudinary = isCloudinaryConfigured();
-
-  const results = await Promise.all(
-    files.map((file) =>
-      useCloudinary ? uploadBufferToCloudinary(file.buffer) : saveBufferLocally(file)
-    )
-  );
-  return results;
-};
-
 const deleteImageFromStorage = async (publicId) => {
   if (!publicId) return;
   if (publicId.startsWith('local:')) {
@@ -102,6 +124,42 @@ const deleteImageFromStorage = async (publicId) => {
   }
   if (isCloudinaryConfigured()) {
     await cloudinary.uploader.destroy(publicId).catch(() => {});
+  }
+};
+
+const uploadImagesToStorage = async (files = []) => {
+  if (!files || files.length === 0) return [];
+
+  for (const file of files) {
+    if (!hasValidImageSignature(file.buffer)) {
+      throw new AppError(
+        `File "${file.originalname}" is not a valid JPEG, PNG, WEBP, or AVIF image.`,
+        400
+      );
+    }
+  }
+
+  const useCloudinary = isCloudinaryConfigured();
+  if (process.env.NODE_ENV === 'production' && !useCloudinary) {
+    throw new AppError(
+      'Cloudinary image storage is not configured on the production server.',
+      503
+    );
+  }
+
+  const uploaded = [];
+  try {
+    for (const file of files) {
+      const result = useCloudinary
+        ? await uploadBufferToCloudinary(file.buffer)
+        : await saveBufferLocally(file);
+      uploaded.push(result);
+    }
+    return uploaded;
+  } catch (err) {
+    // Clean up any partial uploads from this batch
+    await Promise.all(uploaded.map((img) => deleteImageFromStorage(img.publicId)));
+    throw err;
   }
 };
 

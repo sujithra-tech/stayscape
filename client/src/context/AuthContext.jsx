@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi } from '../services/api';
+import { useToast } from './ToastContext';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const { showToast } = useToast();
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('stayscape_token'));
   const [loading, setLoading] = useState(Boolean(localStorage.getItem('stayscape_token')));
@@ -19,10 +21,13 @@ export function AuthProvider({ children }) {
       const { data } = await authApi.getMe();
       setUser(data.user);
       return data.user;
-    } catch {
-      localStorage.removeItem('stayscape_token');
-      setToken(null);
-      setUser(null);
+    } catch (err) {
+      // Clear token on unauthorized/invalid session; keep user informed on network failures
+      if (err.statusCode === 401 || err.statusCode === 403) {
+        localStorage.removeItem('stayscape_token');
+        setToken(null);
+        setUser(null);
+      }
       return null;
     } finally {
       setLoading(false);
@@ -33,45 +38,67 @@ export function AuthProvider({ children }) {
     refreshUser();
   }, [refreshUser]);
 
-  const login = async (email, password) => {
-    const { data } = await authApi.login({ email, password });
+  // Handle mid-session token expiration globally
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem('stayscape_token');
+      setToken(null);
+      setUser(null);
+      showToast('Your session expired. Please log in again.', 'info');
+    };
+    window.addEventListener('stayscape:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('stayscape:unauthorized', handleUnauthorized);
+  }, [showToast]);
+
+  const login = useCallback(async (email, password) => {
+    const { data } = await authApi.login({ email: email.trim(), password });
     localStorage.setItem('stayscape_token', data.token);
     setToken(data.token);
     setUser(data.user);
     return data.user;
-  };
+  }, []);
 
-  const register = async (payload) => {
-    const { data } = await authApi.register(payload);
+  const register = useCallback(async (payload) => {
+    const { data } = await authApi.register({
+      ...payload,
+      name: payload.name?.trim(),
+      email: payload.email?.trim(),
+    });
     localStorage.setItem('stayscape_token', data.token);
     setToken(data.token);
     setUser(data.user);
     return data.user;
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem('stayscape_token');
     setToken(null);
     setUser(null);
-  };
+  }, []);
 
-  const updateProfile = async (payload) => {
+  const updateProfile = useCallback(async (payload) => {
     const { data } = await authApi.updateProfile(payload);
-    setUser(data.user);
+    setUser((prev) => ({
+      ...data.user,
+      wishlist: prev?.wishlist || data.user.wishlist,
+    }));
     return data.user;
-  };
+  }, []);
 
-  const becomeHost = async () => {
+  const becomeHost = useCallback(async () => {
     const { data } = await authApi.becomeHost();
-    setUser(data.user);
+    setUser((prev) => ({
+      ...data.user,
+      wishlist: prev?.wishlist || data.user.wishlist,
+    }));
     return data.user;
-  };
+  }, []);
 
-  const toggleWishlist = async (propertyId) => {
+  const toggleWishlist = useCallback(async (propertyId) => {
     const { data } = await authApi.toggleWishlist(propertyId);
     setUser((prev) => (prev ? { ...prev, wishlist: data.wishlist } : prev));
     return data.saved;
-  };
+  }, []);
 
   const wishlistIds = useMemo(() => {
     if (!user?.wishlist) return new Set();
@@ -80,27 +107,39 @@ export function AuthProvider({ children }) {
     );
   }, [user]);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        loading,
-        isAuthenticated: Boolean(user),
-        isHost: user?.role === 'host' || user?.role === 'admin',
-        wishlistIds,
-        login,
-        register,
-        logout,
-        refreshUser,
-        updateProfile,
-        becomeHost,
-        toggleWishlist,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      user,
+      token,
+      loading,
+      isAuthenticated: Boolean(user),
+      isHost: user?.role === 'host' || user?.role === 'admin',
+      isAdmin: user?.role === 'admin',
+      wishlistIds,
+      login,
+      register,
+      logout,
+      refreshUser,
+      updateProfile,
+      becomeHost,
+      toggleWishlist,
+    }),
+    [
+      user,
+      token,
+      loading,
+      wishlistIds,
+      login,
+      register,
+      logout,
+      refreshUser,
+      updateProfile,
+      becomeHost,
+      toggleWishlist,
+    ]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

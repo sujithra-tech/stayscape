@@ -27,7 +27,12 @@ export default function Navbar({ onSearchSubmit }) {
   const [guests, setGuests] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatar]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -43,9 +48,19 @@ export default function Navbar({ onSearchSubmit }) {
     e.preventDefault();
     const params = new URLSearchParams();
     if (locationQuery.trim()) params.set('search', locationQuery.trim());
+    if (startDate && !endDate) {
+      showToast('Please select a check-out date as well.', 'info');
+      return;
+    }
     if (startDate && endDate) {
-      params.set('checkIn', toIsoDateParam(startDate));
-      params.set('checkOut', toIsoDateParam(endDate));
+      const checkInIso = toIsoDateParam(startDate);
+      const checkOutIso = toIsoDateParam(endDate);
+      if (checkInIso === checkOutIso) {
+        showToast('Check-out date must be at least 1 night after check-in.', 'info');
+        return;
+      }
+      params.set('checkIn', checkInIso);
+      params.set('checkOut', checkOutIso);
     }
     if (guests > 1) params.set('guests', String(guests));
 
@@ -182,12 +197,14 @@ export default function Navbar({ onSearchSubmit }) {
                 onClick={() => setMenuOpen((prev) => !prev)}
                 className="flex items-center gap-2.5 border border-neutral-300 rounded-full py-1.5 pl-3 pr-2 hover:shadow-md transition bg-white"
                 aria-label="Account menu"
+                aria-expanded={menuOpen}
               >
                 <FiMenu className="w-4 h-4 text-neutral-700" />
-                {isAuthenticated && user?.avatar ? (
+                {isAuthenticated && user?.avatar && !avatarFailed ? (
                   <img
                     src={user.avatar}
                     alt={user.name}
+                    onError={() => setAvatarFailed(true)}
                     className="w-7 h-7 rounded-full object-cover"
                   />
                 ) : (

@@ -29,9 +29,12 @@ export default function HostDashboardPage() {
 
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('reservations');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState(null);
+  const [busyBookingId, setBusyBookingId] = useState(null);
+  const [deletingPropertyId, setDeletingPropertyId] = useState(null);
 
   const loadDashboard = useCallback(async () => {
     if (!isHost) {
@@ -39,10 +42,12 @@ export default function HostDashboardPage() {
       return;
     }
     setLoading(true);
+    setError('');
     try {
       const { data } = await hostApi.getDashboard();
       setDashboard(data);
     } catch (err) {
+      setError(err.friendlyMessage || 'Could not load host dashboard');
       showToast(err.friendlyMessage || 'Could not load host dashboard', 'error');
     } finally {
       setLoading(false);
@@ -80,23 +85,31 @@ export default function HostDashboardPage() {
   };
 
   const handleDeleteListing = async (id) => {
+    if (deletingPropertyId) return;
     if (!window.confirm('Are you sure you want to delete this property listing?')) return;
+    setDeletingPropertyId(id);
     try {
       await propertyApi.remove(id);
       showToast('Listing deleted.');
       await loadDashboard();
     } catch (err) {
       showToast(err.friendlyMessage || 'Could not delete listing', 'error');
+    } finally {
+      setDeletingPropertyId(null);
     }
   };
 
   const handleBookingTransition = async (bookingId, status) => {
+    if (busyBookingId) return;
+    setBusyBookingId(bookingId);
     try {
       await hostApi.updateBookingStatus(bookingId, status);
       showToast(`Booking marked as ${status}.`);
       await loadDashboard();
     } catch (err) {
       showToast(err.friendlyMessage || 'Could not update booking status', 'error');
+    } finally {
+      setBusyBookingId(null);
     }
   };
 
@@ -131,6 +144,22 @@ export default function HostDashboardPage() {
           ))}
         </div>
         <div className="h-72 rounded-2xl bg-neutral-200" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-4">
+        <h1 className="text-2xl font-bold text-neutral-900">Unable to load Host Dashboard</h1>
+        <p className="text-sm text-rose-700">{error}</p>
+        <button
+          type="button"
+          onClick={loadDashboard}
+          className="px-6 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -350,15 +379,17 @@ export default function HostDashboardPage() {
                     <>
                       <button
                         type="button"
+                        disabled={busyBookingId === b._id}
                         onClick={() => handleBookingTransition(b._id, 'confirmed')}
-                        className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
                       >
                         <FiCheck className="w-3.5 h-3.5" /> Approve
                       </button>
                       <button
                         type="button"
+                        disabled={busyBookingId === b._id}
                         onClick={() => handleBookingTransition(b._id, 'cancelled')}
-                        className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold disabled:opacity-50"
                       >
                         <FiX className="w-3.5 h-3.5" /> Decline
                       </button>
@@ -368,15 +399,17 @@ export default function HostDashboardPage() {
                     <>
                       <button
                         type="button"
+                        disabled={busyBookingId === b._id}
                         onClick={() => handleBookingTransition(b._id, 'completed')}
-                        className="px-3.5 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold"
+                        className="px-3.5 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold disabled:opacity-50"
                       >
                         Mark completed
                       </button>
                       <button
                         type="button"
+                        disabled={busyBookingId === b._id}
                         onClick={() => handleBookingTransition(b._id, 'cancelled')}
-                        className="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold"
+                        className="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold disabled:opacity-50"
                       >
                         Cancel
                       </button>
@@ -453,10 +486,12 @@ export default function HostDashboardPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={deletingPropertyId === prop._id}
                     onClick={() => handleDeleteListing(prop._id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold disabled:opacity-50"
                   >
-                    <FiTrash2 className="w-3.5 h-3.5" /> Delete
+                    <FiTrash2 className="w-3.5 h-3.5" />{' '}
+                    {deletingPropertyId === prop._id ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>
               </div>

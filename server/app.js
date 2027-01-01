@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
+const AppError = require('./utils/AppError');
 const { UPLOADS_DIR } = require('./middleware/upload');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
@@ -14,6 +15,9 @@ const hostRoutes = require('./routes/hostRoutes');
 
 const app = express();
 
+// Trust reverse proxy headers (Render, Vercel, Nginx) for accurate rate-limiting
+app.set('trust proxy', 1);
+
 // Security headers (allow cross-origin images for uploaded assets)
 app.use(
   helmet({
@@ -23,25 +27,35 @@ app.use(
 
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
-  .map((o) => o.trim());
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV === 'test') {
+      // Allow requests without Origin header (health checks, curl, server-to-server)
+      if (!origin || process.env.NODE_ENV === 'test') {
         return callback(null, true);
       }
-      return callback(null, true);
+      const normalized = origin.replace(/\/$/, '');
+      if (allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new AppError('Origin not allowed by CORS.', 403));
     },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV === 'production') {
+  app.use(morgan('combined'));
+} else if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
 
-// Rate limiting on API routes
+// General rate limiting on API routes
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 500,
@@ -54,14 +68,17 @@ app.use('/api', apiLimiter);
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-// Static folder for local fallback image uploads
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Static folder for local development uploads only (production uses Cloudinary)
+if (process.env.NODE_ENV !== 'production') {
+  app.use('/uploads', express.static(UPLOADS_DIR));
+}
 
 // Health check
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
     status: 'ok',
+    environment: process.env.NODE_ENV || 'development',
     timestamp: new Date().toISOString(),
   });
 });

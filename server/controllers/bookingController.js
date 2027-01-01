@@ -7,6 +7,7 @@ const {
   createBookingSafe,
   calculateBookingPricing,
   findOverlappingBooking,
+  releaseBookingNights,
   normalizeToUtcMidnight,
   getTodayUtcMidnight,
 } = require('../services/bookingService');
@@ -165,6 +166,7 @@ exports.cancelBooking = asyncHandler(async (req, res, next) => {
   booking.cancelledAt = new Date();
   booking.cancelledBy = req.user._id;
   await booking.save();
+  await releaseBookingNights(booking._id);
 
   const populated = await Booking.findById(booking._id)
     .populate('property', 'title location images pricePerNight')

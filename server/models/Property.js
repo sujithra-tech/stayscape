@@ -173,11 +173,6 @@ const propertySchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
-    // Atomic lease lock used to serialize concurrent booking attempts per property
-    bookingLock: {
-      token: { type: String, default: null },
-      expiresAt: { type: Date, default: null },
-    },
   },
   {
     timestamps: true,
