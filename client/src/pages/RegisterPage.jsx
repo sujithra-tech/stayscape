@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaAirbnb } from 'react-icons/fa';
 import { FiEye, FiEyeOff } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -42,12 +41,14 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-[75vh] flex items-center justify-center px-4 py-12 bg-neutral-50">
-      <div className="w-full max-w-md bg-white rounded-3xl border border-neutral-200 shadow-card p-8 space-y-6">
+    <div className="min-h-[75vh] flex items-center justify-center px-4 py-12 bg-blush/20">
+      <div className="w-full max-w-md bg-white rounded-3xl border border-rose-gold/25 shadow-card p-8 space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-50 text-brand-500">
-            <FaAirbnb className="w-7 h-7" />
-          </div>
+          <img
+            src="/stayscape-logo.svg"
+            alt="StayScape — Stay comfortable. Explore more."
+            className="w-60 h-auto object-contain mx-auto"
+          />
           <h1 className="text-2xl font-bold text-neutral-900">Create your account</h1>
           <p className="text-sm text-neutral-500">Join StayScape as a traveler or property host</p>
         </div>

@@ -8,8 +8,8 @@ import { FALLBACK_PROPERTY_IMAGE, formatCurrency, getImageUrl } from '../utils/f
 function createPriceIcon(price, highlighted = false) {
   return L.divIcon({
     className: 'price-marker-pin',
-    html: `<div style="background:${highlighted ? '#111827' : '#ffffff'};color:${
-      highlighted ? '#ffffff' : '#111827'
+    html: `<div style="background:${highlighted ? '#702D3C' : '#FFF9F2'};color:${
+      highlighted ? '#FFF9F2' : '#49343A'
     };border:1px solid rgba(0,0,0,0.16);border-radius:9999px;padding:4px 10px;font-weight:700;font-size:12px;box-shadow:0 3px 10px rgba(0,0,0,0.18);white-space:nowrap;display:inline-block;">${formatCurrency(
       price
     )}</div>`,
@@ -21,7 +21,7 @@ function createPriceIcon(price, highlighted = false) {
 function createPinIcon() {
   return L.divIcon({
     className: 'price-marker-pin',
-    html: `<div style="width:28px;height:28px;background:#ff385c;border:3px solid #ffffff;border-radius:9999px;box-shadow:0 4px 12px rgba(0,0,0,0.28);"></div>`,
+    html: `<div style="width:28px;height:28px;background:#702D3C;border:3px solid #FFF9F2;border-radius:9999px;box-shadow:0 4px 12px rgba(73,52,58,0.28);"></div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   });

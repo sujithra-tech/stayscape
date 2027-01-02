@@ -11,7 +11,7 @@ import {
   FiLogOut,
   FiBriefcase,
 } from 'react-icons/fi';
-import { FaAirbnb } from 'react-icons/fa';
+import BrandLogo from './BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getInitials, toIsoDateParam } from '../utils/formatters';
@@ -91,22 +91,16 @@ export default function Navbar({ onSearchSubmit }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200">
+    <header className="sticky top-0 z-40 bg-ivory/95 backdrop-blur-md border-b border-rose-gold/25">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="h-20 flex items-center justify-between gap-4">
           {/* Logo */}
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-brand-500 font-extrabold text-xl tracking-tight shrink-0"
-          >
-            <FaAirbnb className="w-8 h-8" />
-            <span className="hidden sm:inline">stayscape</span>
-          </Link>
+          <BrandLogo />
 
           {/* Desktop Pill Search Bar */}
           <form
             onSubmit={handleSearch}
-            className="hidden md:flex items-center bg-white border border-neutral-300 rounded-full shadow-sm hover:shadow-md transition pl-4 pr-1.5 py-1.5 max-w-2xl w-full"
+            className="hidden md:flex items-center bg-white border border-rose-gold/40 rounded-full shadow-sm hover:shadow-floating transition pl-4 pr-1.5 py-1.5 max-w-2xl w-full"
           >
             <input
               type="text"

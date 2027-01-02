@@ -1,18 +1,15 @@
 import { Link } from 'react-router-dom';
-import { FaAirbnb } from 'react-icons/fa';
+import BrandLogo from './BrandLogo';
 
 export default function Footer() {
   return (
-    <footer className="bg-neutral-50 border-t border-neutral-200 mt-16">
+    <footer className="bg-blush/25 border-t border-rose-gold/25 mt-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-10 border-b border-neutral-200">
           <div>
-            <div className="flex items-center gap-2 text-brand-500 font-extrabold text-lg mb-3">
-              <FaAirbnb className="w-6 h-6" />
-              <span>stayscape</span>
-            </div>
+            <div className="mb-3"><BrandLogo compact /></div>
             <p className="text-sm text-neutral-600 leading-relaxed">
-              Curated homes, villas, cabins, and boutique stays across iconic destinations worldwide.
+              Discover. Escape. Stay. Find thoughtful places for the stories you bring home.
             </p>
           </div>
 

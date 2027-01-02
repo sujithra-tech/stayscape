@@ -78,19 +78,19 @@ export default function HomePage() {
 
       {/* Editorial Hero */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8">
-        <div className="relative rounded-3xl overflow-hidden bg-neutral-900 text-white min-h-[320px] sm:min-h-[380px] flex items-end">
+        <div className="relative rounded-[2rem] overflow-hidden bg-cocoa text-white min-h-[360px] sm:min-h-[440px] flex items-end shadow-floating">
           <img
             src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1600&q=80"
             alt="Oceanfront luxury villa"
-            className="absolute inset-0 w-full h-full object-cover opacity-70"
+            className="absolute inset-0 w-full h-full object-cover opacity-65 scale-[1.02]"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-          <div className="relative z-10 p-6 sm:p-10 max-w-2xl space-y-4">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider bg-white/15 backdrop-blur-md px-3 py-1 rounded-full">
-              <FiStar className="w-3.5 h-3.5 text-amber-300" /> Handpicked global stays
+          <div className="absolute inset-0 bg-gradient-to-tr from-burgundy/90 via-cocoa/45 to-transparent" />
+          <div className="relative z-10 p-7 sm:p-12 max-w-2xl space-y-4 sm:space-y-5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[.16em] bg-ivory/15 backdrop-blur-md px-3.5 py-2 rounded-full">
+              <FiStar className="w-3.5 h-3.5 text-rose-gold" /> Handpicked global stays
             </span>
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-              Find your next unforgettable stay.
+              Find a place that feels like a story.
             </h1>
             <p className="text-sm sm:text-base text-neutral-200 max-w-xl">
               Discover architectural villas, cozy mountain cabins, and sunlit city lofts with
